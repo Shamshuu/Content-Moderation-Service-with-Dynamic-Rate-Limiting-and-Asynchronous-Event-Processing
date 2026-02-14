@@ -15,7 +15,7 @@ This project implements a microservices architecture with the following componen
 
 ```
 ┌─────────────┐         ┌──────────────┐         ┌─────────────────┐
-│   Client    │────────▶│  API Service │────────▶│    PostgreSQL   │
+│   Client    │───────▶│  API Service │────────▶│    PostgreSQL   │
 └─────────────┘         │  (FastAPI)   │         │    Database     │
                         └──────┬───────┘         └─────────────────┘
                                │
@@ -29,7 +29,7 @@ This project implements a microservices architecture with the following componen
                                │ Subscribe
                                ▼
                         ┌──────────────┐         ┌─────────────────┐
-                        │  Moderation  │────────▶│    PostgreSQL   │
+                        │  Moderation  │───────▶│    PostgreSQL   │
                         │  Processor   │         │    Database     │
                         └──────────────┘         └─────────────────┘
 ```
