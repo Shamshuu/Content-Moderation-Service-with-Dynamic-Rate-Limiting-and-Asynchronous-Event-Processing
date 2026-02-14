@@ -1,0 +1,278 @@
+openapi: 3.0.3
+info:
+  title: Content Moderation API
+  description: |
+    API for content moderation with dynamic rate limiting and asynchronous processing.
+    
+    This API provides endpoints for submitting content for moderation and retrieving moderation status.
+    Rate limiting is enforced per user to prevent abuse.
+  version: 1.0.0
+  contact:
+    name: API Support
+    email: support@example.com
+
+servers:
+  - url: http://localhost:8000
+    description: Local development server
+
+tags:
+  - name: Content Moderation
+    description: Content submission and status endpoints
+  - name: Health
+    description: Health check endpoints
+
+paths:
+  /api/v1/content/submit:
+    post:
+      tags:
+        - Content Moderation
+      summary: Submit content for moderation
+      description: |
+        Submit content for moderation. This endpoint is rate limited to 5 requests per minute per user (configurable).
+        The content is queued for asynchronous processing and a unique content ID is returned.
+      operationId: submitContent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContentSubmissionRequest'
+            examples:
+              validContent:
+                summary: Valid content submission
+                value:
+                  text: "This is my content to moderate"
+                  userId: "user123"
+      responses:
+        '202':
+          description: Content accepted for moderation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentSubmissionResponse'
+              examples:
+                success:
+                  summary: Successful submission
+                  value:
+                    contentId: "550e8400-e29b-41d4-a716-446655440000"
+        '400':
+          description: Invalid input - empty text or userId
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                emptyText:
+                  summary: Empty text field
+                  value:
+                    error: "ValidationError"
+                    message: "text must not be empty"
+        '422':
+          description: Validation error - missing required fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                rateLimited:
+                  summary: Rate limit exceeded
+                  value:
+                    error: "RateLimitExceeded"
+                    message: "Rate limit of 5 requests per minute exceeded. Please try again later."
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                serverError:
+                  summary: Server error
+                  value:
+                    error: "InternalServerError"
+                    message: "An unexpected error occurred while processing your request"
+
+  /api/v1/content/{contentId}/status:
+    get:
+      tags:
+        - Content Moderation
+      summary: Get content moderation status
+      description: |
+        Retrieve the moderation status of submitted content by content ID.
+        Returns the current status (PENDING, APPROVED, or REJECTED) and moderation timestamp if available.
+      operationId: getContentStatus
+      parameters:
+        - name: contentId
+          in: path
+          required: true
+          description: UUID of the content to retrieve status for
+          schema:
+            type: string
+            format: uuid
+          example: "550e8400-e29b-41d4-a716-446655440000"
+      responses:
+        '200':
+          description: Content status retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentStatusResponse'
+              examples:
+                pending:
+                  summary: Content pending moderation
+                  value:
+                    contentId: "550e8400-e29b-41d4-a716-446655440000"
+                    status: "PENDING"
+                approved:
+                  summary: Content approved
+                  value:
+                    contentId: "550e8400-e29b-41d4-a716-446655440000"
+                    status: "APPROVED"
+                    moderatedAt: "2024-02-10T12:34:56.789Z"
+                rejected:
+                  summary: Content rejected
+                  value:
+                    contentId: "550e8400-e29b-41d4-a716-446655440000"
+                    status: "REJECTED"
+                    moderatedAt: "2024-02-10T12:35:10.123Z"
+        '404':
+          description: Content not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                notFound:
+                  summary: Content ID not found
+                  value:
+                    error: "NotFound"
+                    message: "Content with ID 550e8400-e29b-41d4-a716-446655440000 not found"
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /health:
+    get:
+      tags:
+        - Health
+      summary: Health check
+      description: Check if the API service is healthy and running
+      operationId: healthCheck
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+              example:
+                status: "healthy"
+                service: "api"
+
+components:
+  schemas:
+    ContentSubmissionRequest:
+      type: object
+      required:
+        - text
+        - userId
+      properties:
+        text:
+          type: string
+          minLength: 1
+          description: Content text to moderate
+          example: "This is my content to moderate"
+        userId:
+          type: string
+          minLength: 1
+          description: User ID submitting the content
+          example: "user123"
+
+    ContentSubmissionResponse:
+      type: object
+      required:
+        - contentId
+      properties:
+        contentId:
+          type: string
+          format: uuid
+          description: Unique identifier for the submitted content
+          example: "550e8400-e29b-41d4-a716-446655440000"
+
+    ContentStatusResponse:
+      type: object
+      required:
+        - contentId
+        - status
+      properties:
+        contentId:
+          type: string
+          format: uuid
+          description: Unique identifier for the content
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        status:
+          type: string
+          enum: [PENDING, APPROVED, REJECTED]
+          description: Current moderation status
+          example: "APPROVED"
+        moderatedAt:
+          type: string
+          format: date-time
+          description: Timestamp when moderation was completed (null if still pending)
+          example: "2024-02-10T12:34:56.789Z"
+
+    ErrorResponse:
+      type: object
+      required:
+        - error
+        - message
+      properties:
+        error:
+          type: string
+          description: Error type/code
+          example: "RateLimitExceeded"
+        message:
+          type: string
+          description: Human-readable error message
+          example: "Rate limit of 5 requests per minute exceeded. Please try again later."
+
+    ValidationError:
+      type: object
+      properties:
+        detail:
+          type: array
+          items:
+            type: object
+            properties:
+              loc:
+                type: array
+                items:
+                  type: string
+              msg:
+                type: string
+              type:
+                type: string
+
+    HealthResponse:
+      type: object
+      required:
+        - status
+        - service
+      properties:
+        status:
+          type: string
+          description: Health status
+          example: "healthy"
+        service:
+          type: string
+          description: Service name
+          example: "api"
